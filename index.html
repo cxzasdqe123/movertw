@@ -640,6 +640,16 @@
       return Boolean((road && !found.includes(road)) || (number && !found.includes(number)));
     }
 
+    function displayPlaceAddress(place) {
+      const address = place.address || '';
+      const name = (place.name || '').trim();
+      if (name && address.endsWith(name)) {
+        const prefix = address.slice(0, -name.length).trim();
+        if (/號$/.test(prefix)) return prefix;
+      }
+      return address;
+    }
+
     function renderAddressCandidates(type, results, query) {
       const box = getResultsBox(type);
       box.innerHTML = '';
@@ -653,13 +663,10 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'w-full text-left p-3 hover:bg-slate-800 transition-colors';
-        const name = document.createElement('p');
-        name.className = 'text-sm font-bold text-slate-100';
-        name.textContent = place.name || place.address;
         const address = document.createElement('p');
-        address.className = 'text-xs text-slate-400 leading-relaxed mt-1';
-        address.textContent = place.address;
-        button.append(name, address);
+        address.className = 'text-sm font-bold text-slate-100 leading-relaxed';
+        address.textContent = displayPlaceAddress(place);
+        button.append(address);
         if (addressMismatch(query, place.address)) {
           const warning = document.createElement('p');
           warning.className = 'text-xs text-amber-400 leading-relaxed mt-1';
@@ -684,7 +691,7 @@
         source: 'Google Places'
       };
       const status = getAddressStatus(type);
-      status.innerText = `已選擇：${place.name}（${place.address}）。修改輸入內容後，請重新搜尋並選擇。`;
+      status.innerText = `已選擇：${displayPlaceAddress(place)}。修改輸入內容後，請重新搜尋並選擇。`;
       status.className = 'text-xs text-emerald-400';
       getResultsBox(type).classList.add('hidden');
     }
@@ -709,7 +716,7 @@
         const results = await fetchAddressCandidates(query);
         if (version !== addressSearchVersions[type] || input.value.trim() !== query) return;
         renderAddressCandidates(type, results, query);
-        status.innerText = results.length ? '請核對下方地點名稱及完整地址後選擇；若沒有正確地點，請重新搜尋或洽客服。' : '找不到地點，請加上縣市或完整地址再搜尋，或洽客服協助。';
+        status.innerText = results.length ? '請核對下方地址後選擇；若沒有正確地點，請重新搜尋或洽客服。' : '找不到地點，請加上縣市或完整地址再搜尋，或洽客服協助。';
         status.className = results.length ? 'text-xs text-amber-400' : 'text-xs text-red-400';
       } catch (error) {
         if (version !== addressSearchVersions[type] || input.value.trim() !== query) return;
@@ -763,7 +770,7 @@
         const quote = await response.json();
         if (!response.ok) throw new Error(quote.error || '暫時無法查詢車資，請稍後再試。');
         if (JSON.stringify(buildQuotePayload()) !== requestBody) throw new Error('行程已變更，請重新試算車資。');
-        const label = place => place.text ? place.text + (place.address ? '｜' + place.address : '') : place.address || place.name;
+        const label = place => place.text ? place.text + (place.address ? '｜' + place.address : '') : displayPlaceAddress(place) || place.name;
         $('resultSource').innerText = label(quote.origin);
         $('resultDest').innerText = label(quote.destination);
         $('resultDistance').innerText = `${(quote.distanceMeters / 1000).toFixed(1)} 公里`;
