@@ -631,7 +631,16 @@
       );
     }
 
-    function renderAddressCandidates(type, results) {
+    function addressMismatch(query, address) {
+      const normalize = (value) => value.normalize('NFKC').replace(/\s/g, '').replace(/台/g, '臺');
+      const typed = normalize(query);
+      const found = normalize(address);
+      const road = typed.match(/([^市縣區鄉鎮里村\d]+(?:大道|路|街)(?:[一二三四五六七八九十\d]+段)?)/)?.[1];
+      const number = typed.match(/(\d+號)/)?.[1];
+      return Boolean((road && !found.includes(road)) || (number && !found.includes(number)));
+    }
+
+    function renderAddressCandidates(type, results, query) {
       const box = getResultsBox(type);
       box.innerHTML = '';
       if (!results.length) {
@@ -651,6 +660,12 @@
         address.className = 'text-xs text-slate-400 leading-relaxed mt-1';
         address.textContent = place.address;
         button.append(name, address);
+        if (addressMismatch(query, place.address)) {
+          const warning = document.createElement('p');
+          warning.className = 'text-xs text-amber-400 leading-relaxed mt-1';
+          warning.textContent = '路名或門牌可能與輸入不同，請仔細確認；若不是目的地，請重新搜尋或洽客服。';
+          button.append(warning);
+        }
         button.addEventListener('click', () => selectAddressCandidate(type, place));
         box.appendChild(button);
       });
@@ -668,9 +683,8 @@
         label: place.address,
         source: 'Google Places'
       };
-      getAddressInput(type).value = place.address;
       const status = getAddressStatus(type);
-      status.innerText = '已選好地點；修改地址後，請重新搜尋並選擇。';
+      status.innerText = `已選擇：${place.name}（${place.address}）。修改輸入內容後，請重新搜尋並選擇。`;
       status.className = 'text-xs text-emerald-400';
       getResultsBox(type).classList.add('hidden');
     }
@@ -694,8 +708,8 @@
       try {
         const results = await fetchAddressCandidates(query);
         if (version !== addressSearchVersions[type] || input.value.trim() !== query) return;
-        renderAddressCandidates(type, results);
-        status.innerText = results.length ? '請從下方搜尋結果選擇正確地點。' : '找不到地點，請加上縣市或完整地址再搜尋。';
+        renderAddressCandidates(type, results, query);
+        status.innerText = results.length ? '請核對下方地點名稱及完整地址後選擇；若沒有正確地點，請重新搜尋或洽客服。' : '找不到地點，請加上縣市或完整地址再搜尋，或洽客服協助。';
         status.className = results.length ? 'text-xs text-amber-400' : 'text-xs text-red-400';
       } catch (error) {
         if (version !== addressSearchVersions[type] || input.value.trim() !== query) return;
