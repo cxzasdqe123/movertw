@@ -10,6 +10,7 @@ const host = process.env.HOST || '127.0.0.1';
 const functionRoutes = {
   '/api/places/search': 'netlify/functions/places-search.mjs',
   '/api/quote': 'netlify/functions/quote.mjs',
+  '/api/line/webhook': 'netlify/functions/line-webhook.mjs',
 };
 
 const mimeTypes = {
@@ -61,6 +62,11 @@ async function handleFunction(req, res, pathname) {
 }
 
 async function handleStatic(req, res, pathname) {
+  // Keep local credentials and repository metadata out of static responses.
+  if (pathname.split('/').some(segment => segment.startsWith('.'))) {
+    send(res, 403, 'Forbidden', { 'content-type': 'text/plain; charset=utf-8' });
+    return;
+  }
   const requested = pathname === '/' ? '/index.html' : pathname;
   const normalized = normalize(requested).replace(/^(\.\.[/\\])+/, '');
   const filePath = join(root, normalized);
